@@ -227,12 +227,12 @@ test('mains : exactement 1 piège par main dès 2 cartes, toutes les cartes diff
   }
 });
 
-test('mains : le piège apparaît à chaque rang', () => {
+test('mains : le piège n\'est jamais la première carte, et passe par tous les autres rangs', () => {
   const seen = new Set();
   for (let round = 0; round < 200; round += 1) {
     for (const hand of Object.values(dealHands(fakeDeck, ['a', 'b', 'c', 'd'], 5))) seen.add(hand.findIndex(isTrap));
   }
-  assert.deepEqual([...seen].sort(), [0, 1, 2, 3, 4]);
+  assert.deepEqual([...seen].sort(), [1, 2, 3, 4]);
 });
 
 test('mains : avec 1 carte par personne, tirage dans tout le paquet', () => {
@@ -335,8 +335,8 @@ test('entraînement : cartes différentes et au moins 1 piège par partie', () =
   }
 });
 
-test('entraînement : une seule carte est un piège', () => {
-  for (let round = 0; round < 50; round += 1) assert.ok(isTrap(drawTrainingDeck(fakeDeck, 1)[0]));
+test('entraînement : une seule carte n\'est jamais un piège', () => {
+  for (let round = 0; round < 50; round += 1) assert.ok(!isTrap(drawTrainingDeck(fakeDeck, 1)[0]));
 });
 
 test('entraînement : nombre ramené dans [1, taille du paquet], 10 par défaut', () => {

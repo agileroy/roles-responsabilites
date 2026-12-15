@@ -9,7 +9,7 @@ Jeu de formation PSM / PSPO sur les rôles et responsabilités de Scrum, en temp
 - Le **formateur** crée une partie sur l'écran projeté : un **code de salle** à 4 lettres et un **QR code** s'affichent. Il anime, il ne joue pas.
 - Les **participants** (10 au maximum) rejoignent depuis leur téléphone, avec le QR code ou le code, et saisissent un prénom unique dans la salle. Pas de compte.
 - Avant de lancer, le formateur règle le **nombre de cartes par personne** (5 par défaut, à saisir au clavier ou avec − et +, dans la limite du maximum possible) et un **chrono** facultatif (30, 45 ou 60 secondes).
-- Au lancement, chaque participant reçoit **sa propre main** : dès 2 cartes, exactement **un piège par main**, à une position tirée au hasard. Cette règle n'est volontairement affichée nulle part dans le jeu, pour qu'on ne puisse pas en déduire les réponses.
+- Au lancement, chaque participant reçoit **sa propre main** : les pièges font **environ 20 % des cartes distribuées** (au plus un par main), et ne sont **jamais la première carte d'une main** : le premier tour de table n'en contient aucun, et les mains qui en ont un le jouent à des tours différents. Avec une carte chacun, le premier à jouer n'a jamais de piège. Cette règle n'est volontairement affichée nulle part dans le jeu, pour qu'on ne puisse pas en déduire les réponses.
 - **Tour par tour**, le joueur actif retourne la carte suivante de sa main et la place dans le **diagramme de Venn** : Product Owner, Scrum Master, Developers, leurs intersections, le centre « Scrum Team », ou la zone **Piège** (responsabilité qui n'existe pas dans Scrum). Tout le monde voit son hésitation en direct.
 - **Correction immédiate** pour toute la salle : juste, partiel ou faux, avec une explication tirée du Scrum Guide 2020, ciblée selon l'erreur commise. Le formateur passe à la carte suivante quand la discussion est terminée.
 - Verdict : juste si la région est exacte ; partiel si le choix est incomplet (par exemple « Product Owner » pour une carte « Scrum Team ») ; faux sinon, et en particulier dès qu'il y a un rôle en trop (« Scrum Team » pour une carte « Product Owner ») ou entre la zone Piège et un rôle. Tout placer au centre ne rapporte donc rien.
@@ -22,7 +22,7 @@ Jeu de formation PSM / PSPO sur les rôles et responsabilités de Scrum, en temp
 
 Depuis l'accueil, « S'entraîner seul » lance une partie sans formateur ni code, pour réviser à son rythme :
 
-- **10 cartes par défaut**, nombre modifiable au clavier (de 1 à tout le paquet), tirées au hasard avec **au moins un piège** ;
+- **10 cartes par défaut**, nombre modifiable au clavier (de 1 à tout le paquet), tirées au hasard, dont **environ 20 % de pièges** (au moins un dès 3 cartes), **jamais en premier ni deux de suite** ;
 - même déroulé qu'en groupe (carte à retourner, Venn, correction expliquée), sans chrono ;
 - à la fin : score, récapitulatif des erreurs et **« Rejouer mes erreurs »**, qui relance une partie avec uniquement les cartes ratées.
 

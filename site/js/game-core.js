@@ -168,27 +168,38 @@ export function shuffle(items, random = Math.random) {
 }
 
 /**
- * Mains des participants : dès 2 cartes, exactement 1 piège par main et le reste en cartes non piège,
- * dans un ordre mélangé ; avec 1 carte, une carte tirée au hasard dans tout le paquet. Toutes les cartes
- * distribuées sont différentes. Si les pièges ou les autres cartes manquent (retardataire en fin de paquet),
- * la main est complétée avec les cartes restantes. Renvoie { uid: [identifiants] }.
+ * Mains des participants, toutes de cartes différentes. Les pièges font environ 20 % des cartes distribuées
+ * (au plus 1 par main), et ne sont jamais la première carte d'une main : le premier tour de table n'en a aucun,
+ * donc la partie ne commence jamais par un piège. Les mains qui en ont un le jouent à des tours différents.
+ * Avec 1 carte chacun, le premier à jouer n'a jamais de piège. Si les autres cartes manquent (retardataire en
+ * fin de paquet), la main est complétée avec les pièges restants. Renvoie { uid: [identifiants] }.
  */
 export function dealHands(cards, uids, perPlayer, random = Math.random) {
   const hands = {};
   if (perPlayer <= 0) { for (const uid of uids) hands[uid] = []; return hands; }
+  const trapTest = (card) => card.answer === 'trap';
+  const traps = shuffle(cards.filter(trapTest).map((card) => card.id), random);
+  const others = shuffle(cards.filter((card) => !trapTest(card)).map((card) => card.id), random);
   if (perPlayer === 1) {
-    const pool = shuffle(cards.map((card) => card.id), random);
-    for (const uid of uids) hands[uid] = pool.length ? [pool.pop()] : [];
+    const quota = trapQuota(uids.length, traps.length);
+    const withTrap = new Set(shuffle(uids.slice(1), random).slice(0, quota));
+    for (const uid of uids) {
+      const pool = withTrap.has(uid) || !others.length ? traps : others;
+      hands[uid] = pool.length ? [pool.pop()] : [];
+    }
     return hands;
   }
-  const traps = shuffle(cards.filter((card) => card.answer === 'trap').map((card) => card.id), random);
-  const others = shuffle(cards.filter((card) => card.answer !== 'trap').map((card) => card.id), random);
+  const quota = Math.min(uids.length, trapQuota(perPlayer * uids.length, traps.length));
+  const holders = shuffle(uids, random).slice(0, quota);
+  holders.forEach((uid, i) => { hands[uid] = { trap: traps.pop(), at: 1 + (i % (perPlayer - 1)) }; });
   for (const uid of uids) {
+    const trap = hands[uid]?.trap ?? null;
+    const at = hands[uid]?.at ?? 1;
     const hand = [];
-    if (traps.length) hand.push(traps.pop());
-    while (hand.length < perPlayer && others.length) hand.push(others.pop());
+    while (hand.length < perPlayer - (trap ? 1 : 0) && others.length) hand.push(others.pop());
+    if (trap) hand.splice(Math.min(at, hand.length), 0, trap);
     while (hand.length < perPlayer && traps.length) hand.push(traps.pop());
-    hands[uid] = shuffle(hand, random);
+    hands[uid] = hand;
   }
   return hands;
 }
@@ -197,21 +208,42 @@ export function dealHands(cards, uids, perPlayer, random = Math.random) {
 export const TRAINING_DEFAULT_COUNT = 10;
 
 /**
- * Cartes d'un entraînement seul : `count` cartes différentes tirées au hasard dans tout le paquet
- * (ramené dans [1, taille du paquet]), avec au moins 1 piège. Renvoie les identifiants dans un ordre aléatoire.
+ * Cartes d'un entraînement seul : `count` cartes différentes (ramené dans [1, taille du paquet]), dont environ
+ * 20 % de pièges (au moins 1 dès 3 cartes), jamais en premier ni deux de suite. Renvoie les identifiants dans l'ordre de jeu.
  */
 export function drawTrainingDeck(cards, count, random = Math.random) {
   const raw = String(count ?? '').trim();
   const parsed = Math.floor(Number(raw));
   const wanted = raw === '' || !Number.isFinite(parsed) ? TRAINING_DEFAULT_COUNT : parsed;
   const n = Math.min(Math.max(wanted, 1), cards.length);
-  const ids = shuffle(cards.map((card) => card.id), random).slice(0, n);
-  const isTrap = new Set(cards.filter((card) => card.answer === 'trap').map((card) => card.id));
-  if (!ids.some((id) => isTrap.has(id)) && isTrap.size) {
-    const traps = [...isTrap];
-    ids[Math.floor(random() * ids.length)] = traps[Math.floor(random() * traps.length)];
-  }
-  return shuffle(ids, random);
+  const trapTest = (card) => card.answer === 'trap';
+  const trapIds = shuffle(cards.filter(trapTest).map((card) => card.id), random);
+  const otherIds = shuffle(cards.filter((card) => !trapTest(card)).map((card) => card.id), random);
+  const t = Math.max(trapQuota(n, trapIds.length), n - otherIds.length);
+  return orderWithTraps(otherIds.slice(0, n - t), trapIds.slice(0, t), random);
+}
+
+/* ---------- Dosage et place des pièges ---------- */
+
+/** Part visée de cartes pièges dans un tirage : environ 1 sur 5. */
+export const TRAP_SHARE = 0.2;
+
+/** Nombre de pièges pour `n` cartes : environ 20 %, au moins 1 dès 3 cartes, jamais plus que `available`. */
+export function trapQuota(n, available) {
+  return Math.max(0, Math.min(available, n >= 3 ? Math.max(1, Math.round(n * TRAP_SHARE)) : 0));
+}
+
+/**
+ * Ordre de jeu d'une suite de cartes : les autres cartes mélangées, et les pièges glissés entre elles,
+ * jamais en premier et jamais deux de suite (s'il y a assez d'autres cartes pour les séparer).
+ */
+export function orderWithTraps(otherIds, trapIds, random = Math.random) {
+  const out = shuffle(otherIds, random);
+  const traps = shuffle(trapIds, random);
+  // Emplacements possibles : après chaque autre carte (1 = après la première), un piège au plus par emplacement.
+  const slots = shuffle(Array.from({ length: out.length }, (_, i) => i + 1), random).slice(0, traps.length).sort((a, b) => b - a);
+  slots.forEach((slot, k) => out.splice(slot, 0, traps[k]));
+  return [...out, ...traps.slice(slots.length)];
 }
 
 /** Cartes qui ne sont dans aucune main. */

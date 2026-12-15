@@ -4,7 +4,7 @@
 import {
   MAX_PLAYERS, TIMER_CHOICES, REGION_LABELS, VERDICT_LABELS, frenchTypography, explanationFor, normalizeCode,
   isValidCode, deckStats, maxCardsPerPlayer, clampCardsPerPlayer, nextPlayer, playedCounts, resultList, secondsLeft,
-  teamScore, playerScores, podium, mistakes, formatPercent, asList, verdict, shuffle, drawTrainingDeck, breakdown, weakestGroup
+  teamScore, playerScores, podium, mistakes, formatPercent, asList, verdict, shuffle, drawTrainingDeck, breakdown, weakestGroup, orderWithTraps
 } from './game-core.js?v=__VERSION__';
 import { createVenn } from './venn.js?v=__VERSION__';
 import { activePlayers, isConnected, effectiveCardsPerPlayer, hostReactions } from './game-store.js?v=__VERSION__';
@@ -842,7 +842,8 @@ export async function startApp(gameStore, { deck }) {
   });
   $('replay-mistakes').addEventListener('click', () => {
     const ids = mistakes(solo.results, cardsById).map((mistake) => mistake.cardId);
-    if (ids.length) startSolo(shuffle(ids));
+    // Même règle qu'au tirage : pas de piège en premier, ni deux de suite.
+    if (ids.length) startSolo(orderWithTraps(ids.filter((id) => !(cardsById[id]?.answer === 'trap')), ids.filter((id) => cardsById[id]?.answer === 'trap')));
   });
   $('new-training').addEventListener('click', () => {
     startSolo(drawTrainingDeck(deck.cards, $('training-count').value));

@@ -38,6 +38,10 @@ Après une modification, `npm run cartes` régénère [`docs/cartes.md`](docs/ca
 
 Le VPN de l'entreprise (proxy Zscaler) bloque GitHub Pages et Firebase : jouer hors VPN, et faire rejoindre les participants bloqués depuis leur téléphone avec le QR code.
 
+## Tuto vidéo
+
+Un tuto de 1 min 15 (bouton « Voir le tuto vidéo » sur l'accueil) montre comment rejoindre une partie, puis une révision seul de bout en bout (placer une carte, correction, pièges, erreurs à revoir) et le principe d'une partie en groupe. Fichiers : `site/video/tuto.mp4`, aperçu `.jpg`, sous-titres `.vtt` ; composant `site/js/tuto-video.js` (rien n'est chargé avant le clic).
+
 ## Architecture
 
 Site statique (HTML/CSS/JavaScript, sans build) publié sur GitHub Pages ; l'état partagé des salles est dans Firebase Realtime Database (connexion anonyme), sous la branche `rolesGame`.

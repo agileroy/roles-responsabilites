@@ -40,7 +40,7 @@ Le VPN de l'entreprise (proxy Zscaler) bloque GitHub Pages et Firebase : jouer h
 
 ## Tuto vidéo
 
-Un tuto de 1 min 15 (bouton « Voir le tuto vidéo » sur l'accueil) montre comment rejoindre une partie, puis une révision seul de bout en bout (placer une carte, correction, pièges, erreurs à revoir) et le principe d'une partie en groupe. Fichiers : `site/video/tuto.mp4`, aperçu `.jpg`, sous-titres `.vtt` ; composant `site/js/tuto-video.js` (rien n'est chargé avant le clic).
+Un tuto de 1 min 15, intégré directement dans le bandeau de l'accueil (lecteur à droite du texte, 540 px au plus), montre comment rejoindre une partie, puis une révision seul de bout en bout (placer une carte, correction, pièges, erreurs à revoir) et le principe d'une partie en groupe. Fichiers : `site/video/tuto.mp4`, aperçu `.jpg`, sous-titres `.vtt`  (la vidéo ne se charge qu'à la lecture).
 
 ## Architecture
 

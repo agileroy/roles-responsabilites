@@ -21,7 +21,6 @@
   <script defer src="vendor/qrcode-generator-1.4.4.js?v=__VERSION__"></script>
   <script type="module" src="js/theme.js?v=__VERSION__"></script>
   <script type="module" src="js/app.js?v=__VERSION__"></script>
-  <script type="module" src="js/tuto-video.js?v=__VERSION__"></script>
 </head>
 <body>
   <header class="topbar">
@@ -46,8 +45,26 @@
 
     <!-- Accueil -->
     <section class="screen home" id="screen-home" hidden>
-      <p class="home-intro">Un jeu pour les formations PSM et PSPO : chacun à son tour place une responsabilité dans le bon rôle, ou la démasque comme un piège. Correction à chaque carte, d'après le Scrum Guide 2020. En groupe avec un formateur, ou seul pour s'entraîner.</p>
-      <p class="home-tuto"><button type="button" class="tuto-btn" data-tuto="video/tuto" data-title="Tuto · Rôles et responsabilités" data-duration="1 min 15">Voir le tuto vidéo</button></p>
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-text">
+          <span class="hero-kicker"><span class="hero-dot" aria-hidden="true"></span>Scrum Guide 2020 · PSM · PSPO</span>
+          <h2 class="hero-title" id="hero-title">Le bon rôle pour chaque responsabilité… <em>ou le piège</em>.</h2>
+          <p class="hero-lede">Chacun à son tour retourne une carte et la place dans le diagramme des rôles de Scrum, ou la démasque comme une responsabilité qui n'existe pas. Correction immédiate pour toute la salle.</p>
+          <ul class="hero-points">
+            <li><span class="hp-icon hp-1"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="10" r="5"/><circle cx="15" cy="10" r="5"/><circle cx="12" cy="15" r="5"/></svg></span><span><strong>Product Owner, Scrum Master, Developers</strong>, leurs intersections et la Scrum Team</span></li>
+            <li><span class="hp-icon hp-2"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 19V5"/><path d="M9 7h6"/></svg></span><span><strong>Une explication à chaque carte</strong>, tirée du Scrum Guide</span></li>
+            <li><span class="hp-icon hp-3"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c.5-3.2 2.8-5 6-5s5.5 1.8 6 5"/><path d="M15.5 14.6c2.6 0 4.6 1.5 5 4.4"/></svg></span><span><strong>En salle</strong>, jusqu'à 10 joueurs sur leur téléphone, <strong>ou seul</strong> pour réviser</span></li>
+          </ul>
+          <p class="hero-free"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg> Gratuit, sans compte et sans publicité</p>
+        </div>
+        <figure class="hero-video">
+          <video controls playsinline preload="metadata" poster="video/tuto.jpg" aria-label="Tuto vidéo : Rôles et responsabilités">
+            <source src="video/tuto.mp4" type="video/mp4">
+            <track kind="captions" src="video/tuto.vtt" srclang="fr" label="Français">
+          </video>
+        </figure>
+      </section>
+      <h2 class="home-choose">Choisissez votre mode</h2>
       <div class="home-grid">
         <section class="panel home-card" id="home-host" aria-labelledby="home-host-title">
           <h2 id="home-host-title">Animer une partie</h2>

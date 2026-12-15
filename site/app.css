@@ -443,3 +443,12 @@ main { max-width: 1400px; margin: 0 auto; padding: 0 16px 40px; }
   .hero { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .hero-video { justify-self: stretch; max-width: 620px; }
 }
+
+/* Lien vers la boîte à outils, dans l'en-tête de chaque outil */
+.toolbox-link {
+  display: inline-flex; align-items: center; gap: 6px; flex: none;
+  padding: 6px 10px; border: 1px solid transparent; border-radius: 999px;
+  color: inherit; font-size: 14px; font-weight: 600; text-decoration: none; opacity: .8;
+}
+.toolbox-link:hover, .toolbox-link:focus-visible { opacity: 1; border-color: currentColor; }
+@media (max-width: 560px) { .toolbox-link span { display: none; } .toolbox-link { padding: 8px; } }

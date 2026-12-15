@@ -366,3 +366,32 @@ export function formatPercent(value) {
   if (value === null || value === undefined) return '–';
   return `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 }).format(value)} %`;
 }
+
+/* ---------- Points forts et points à revoir (fin d'entraînement) ---------- */
+
+export const BREAKDOWN_GROUPS = [['po', 'Product Owner'], ['sm', 'Scrum Master'], ['dev', 'Developers'], ['trap', 'Cartes pièges']];
+
+/** Groupes d'une carte : les rôles de sa bonne réponse, ou « pièges ». */
+function groupsOf(card) {
+  return card.answer === 'trap' ? ['trap'] : REGION_SETS[card.answer] ?? [];
+}
+
+/**
+ * Score par groupe sur les cartes jouées : une carte compte dans chacun de ses groupes.
+ * Renvoie les groupes rencontrés, dans l'ordre de BREAKDOWN_GROUPS, avec leur pourcentage (une décimale).
+ */
+export function breakdown(results, cardsById) {
+  const acc = {};
+  for (const result of resultList(results)) {
+    const card = cardsById[result.cardId];
+    if (!card) continue;
+    for (const group of groupsOf(card)) addResult(acc[group] ??= emptyScore(), result);
+  }
+  return BREAKDOWN_GROUPS.filter(([id]) => acc[id]).map(([id, label]) => ({ id, label, count: acc[id].count, percent: percentOf(acc[id]) }));
+}
+
+/** Le groupe le plus faible (à égalité, celui qui a le plus de cartes), s'il est sous 75 % : c'est lui qu'on conseille de revoir. Sinon null. */
+export function weakestGroup(groups, threshold = 75) {
+  const weak = groups.filter((group) => group.percent !== null && group.percent < threshold);
+  return weak.length ? weak.reduce((a, b) => (b.percent < a.percent || (b.percent === a.percent && b.count > a.count) ? b : a)) : null;
+}

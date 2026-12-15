@@ -452,3 +452,14 @@ main { max-width: 1400px; margin: 0 auto; padding: 0 16px 40px; }
 }
 .toolbox-link:hover, .toolbox-link:focus-visible { opacity: 1; border-color: currentColor; }
 @media (max-width: 560px) { .toolbox-link span { display: none; } .toolbox-link { padding: 8px; } }
+
+/* Fin d'entraînement : points forts et points à revoir */
+.breakdown { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.breakdown li { display: grid; grid-template-columns: minmax(8rem, 12rem) 1fr auto; align-items: center; gap: 12px; }
+.bd-label { font-weight: 600; }
+.bd-bar { height: 10px; border-radius: 999px; background: color-mix(in srgb, currentColor 12%, transparent); overflow: hidden; }
+.bd-bar i { display: block; height: 100%; border-radius: inherit; background: var(--accent, #2f5d50); }
+.breakdown li.is-weak .bd-bar i { background: #c2410c; }
+.bd-value { font-variant-numeric: tabular-nums; color: var(--muted, #5b6470); font-size: .9rem; }
+.breakdown-tip { margin: 12px 0 0; }
+@media (max-width: 520px) { .breakdown li { grid-template-columns: 1fr auto; } .bd-bar { grid-column: 1 / -1; grid-row: 2; } }

@@ -329,6 +329,35 @@ main { max-width: 1400px; margin: 0 auto; padding: 0 16px 40px; }
 .join-mini { display: flex; align-items: center; gap: 12px; padding-top: 8px; border-top: 1px solid var(--border); }
 .qr-mini { width: 96px; flex: none; }
 
+/* ---------------------------------------------------------------- Défi */
+
+.challenge-host { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(240px, 1fr); gap: 16px; align-items: start; }
+.challenge-clock { font-size: clamp(2.6rem, 7vw, 4.5rem); font-weight: 800; line-height: 1; color: var(--accent); font-variant-numeric: tabular-nums; }
+.challenge-players .player { flex-wrap: wrap; row-gap: 4px; }
+.challenge-bar { flex: 1 1 120px; max-width: 260px; height: 10px; margin-left: auto; border-radius: 999px; background: var(--surface-2); overflow: hidden; }
+.challenge-bar i { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width 0.3s ease; }
+.player.is-done .challenge-bar i { background: var(--dev); }
+.challenge-players .player-progress { margin-left: 0; min-width: 9ch; text-align: right; }
+.challenge-join { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.challenge-join .qr-mini { width: 140px; }
+.timer.is-elapsed { color: var(--accent); }
+.challenge-done { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 18px 8px; text-align: center; }
+.challenge-done strong { font-size: 2rem; font-variant-numeric: tabular-nums; }
+
+.podium-time { font-size: 0.9rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ranking-panel { grid-column: 1 / -1; }
+.ranking { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.ranking li { display: grid; grid-template-columns: 3ch minmax(0, 1fr) auto auto; align-items: center; gap: 12px; min-height: 40px; padding: 4px 10px; border-radius: 10px; font-variant-numeric: tabular-nums; }
+.ranking li:nth-child(odd) { background: var(--surface-2); }
+.ranking li.is-me { outline: 2px solid var(--accent); }
+.ranking .rk-rank { font-weight: 800; }
+.ranking .rk-name { font-weight: 650; overflow-wrap: anywhere; }
+.ranking .rk-detail { color: var(--muted); font-size: 0.9rem; display: block; font-weight: 400; }
+.ranking .rk-score { font-weight: 750; text-align: right; }
+.ranking .rk-time { color: var(--muted); text-align: right; min-width: 9ch; }
+.ranking-note { margin-top: 8px; font-size: 0.9rem; }
+.recap-stat { font-weight: 700; }
+
 /* ---------------------------------------------------------------- Fin de partie */
 
 .end { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
@@ -380,7 +409,9 @@ main { max-width: 1400px; margin: 0 auto; padding: 0 16px 40px; }
 /* ---------------------------------------------------------------- Téléphone */
 
 @media (max-width: 899px) {
-  .host-lobby, .game, .end { grid-template-columns: minmax(0, 1fr); }
+  .host-lobby, .game, .end, .challenge-host { grid-template-columns: minmax(0, 1fr); }
+  .ranking li { grid-template-columns: 3ch minmax(0, 1fr) auto; }
+  .ranking .rk-time { grid-column: 2 / -1; text-align: left; }
   .game { display: flex; flex-direction: column; align-items: stretch; gap: 12px; }
   .game-board, .game-side { display: contents; }
   .turn-bar { order: 1; }

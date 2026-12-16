@@ -427,3 +427,181 @@ export function weakestGroup(groups, threshold = 75) {
   const weak = groups.filter((group) => group.percent !== null && group.percent < threshold);
   return weak.length ? weak.reduce((a, b) => (b.percent < a.percent || (b.percent === a.percent && b.count > a.count) ? b : a)) : null;
 }
+
+/* ---------- Mode défi : les mêmes cartes pour tout le monde, classement au score puis au chrono ---------- */
+
+export const GAME_MODES = ['turns', 'challenge'];
+export const GAME_MODE_LABELS = { turns: 'Tour par tour', challenge: 'Défi' };
+/** Nombre minimum de cartes d'un défi (dont au moins un piège). */
+export const CHALLENGE_MIN = 5;
+export const CHALLENGE_DEFAULT = 10;
+
+/** Bornes du nombre de cartes d'un défi : de 5 à tout le paquet (au moins un piège et assez d'autres cartes). */
+export function challengeBounds({ total, traps }) {
+  const max = traps >= 1 && total >= CHALLENGE_MIN ? total : 0;
+  return { min: max ? CHALLENGE_MIN : 0, max };
+}
+
+/** Ramène le nombre de cartes d'un défi dans ses bornes ; une valeur illisible donne 10 (ou le maximum). */
+export function clampChallengeCount(value, { min, max }) {
+  if (max <= 0) return 0;
+  const n = Math.floor(Number(value));
+  if (value === null || value === undefined || value === '' || !Number.isFinite(n)) return Math.min(CHALLENGE_DEFAULT, max);
+  return Math.min(Math.max(n, min), max);
+}
+
+/**
+ * Cartes d'un défi, identiques pour tous : `count` cartes différentes (au moins 5), dont environ 20 % de pièges
+ * et au moins 1, jamais en premier ni deux de suite. Renvoie les identifiants dans l'ordre de jeu.
+ */
+export function drawChallengeDeck(cards, count, random = Math.random) {
+  const bounds = challengeBounds(deckStats(cards));
+  const n = clampChallengeCount(count, bounds);
+  if (!n) return [];
+  return drawTrainingDeck(cards, n, random);
+}
+
+/** Réponses d'un participant, dans l'ordre des cartes du défi. */
+export function challengeAnswers(answers, uid) {
+  return asList(answers?.[uid]);
+}
+
+/**
+ * Résultats d'un défi, au format des résultats de la partie tour par tour (une entrée par carte répondue),
+ * pour réutiliser scores, erreurs et points forts. `onlyUid` limite aux réponses d'un participant.
+ */
+export function challengeResults({ cardIds, answers, cardsById, onlyUid = null }) {
+  const ids = asList(cardIds);
+  const results = {};
+  let seq = 0;
+  const uids = onlyUid ? [onlyUid] : Object.keys(answers ?? {});
+  for (const uid of uids) {
+    challengeAnswers(answers, uid).forEach((answer, index) => {
+      const cardId = ids[index];
+      const card = cardsById[cardId];
+      if (!card || !answer) return;
+      results[seq] = { playerUid: uid, cardId, region: answer.region, verdict: verdict(answer.region, card.answer), timedOut: false };
+      seq += 1;
+    });
+  }
+  return results;
+}
+
+/** Début du chrono d'un participant : le lancement, ou son arrivée s'il est arrivé après. */
+export function challengeStart(meta, player) {
+  const started = meta?.startedAt ?? 0;
+  const joined = player?.joinedAt ?? 0;
+  return Math.max(started, joined);
+}
+
+/** Avancement d'un participant : cartes répondues, terminé ou non, temps (ms) à sa dernière réponse. */
+export function challengeProgress({ meta, player, answers, uid }) {
+  const total = asList(meta?.challengeCards).length;
+  const list = challengeAnswers(answers, uid);
+  const answered = Math.min(list.length, total);
+  const last = list[answered - 1];
+  const elapsed = last && typeof last.at === 'number' ? Math.max(0, last.at - challengeStart(meta, player)) : null;
+  return { answered, total, finished: total > 0 && answered >= total, elapsed };
+}
+
+/** Tout le monde a-t-il terminé ? (participants non retirés qui jouent le défi ; au moins un). */
+export function challengeAllFinished({ meta, players, answers }) {
+  const playing = Object.entries(players ?? {}).filter(([, p]) => p?.name && !p.removed && (p.quota ?? 0) > 0);
+  return playing.length > 0 && playing.every(([uid, player]) => challengeProgress({ meta, player, answers, uid }).finished);
+}
+
+/**
+ * Classement d'un défi : points décroissants, puis cartes répondues décroissantes, puis temps croissant
+ * (le chrono départage les ex aequo). Seuls des participants à égalité parfaite partagent un rang.
+ * Une carte sans réponse (partie terminée avant la fin) compte comme fausse.
+ * Renvoie [{ uid, rank, points, percent, right, partial, wrong, answered, total, elapsed, finished }].
+ */
+export function challengeRanking({ meta, players, answers, cardsById }) {
+  const total = asList(meta?.challengeCards).length;
+  const rows = [];
+  for (const [uid, player] of Object.entries(players ?? {})) {
+    if (!player?.name || !(player.quota > 0)) continue;
+    const progress = challengeProgress({ meta, player, answers, uid });
+    if (player.removed && !progress.answered) continue;
+    const score = playerScores(challengeResults({ cardIds: meta.challengeCards, answers, cardsById, onlyUid: uid }))[uid]
+      ?? { points: 0, right: 0, partial: 0, wrong: 0 };
+    const unanswered = Math.max(0, total - progress.answered);
+    rows.push({
+      uid,
+      points: score.points,
+      percent: total ? Math.round((score.points / total) * 1000) / 10 : null,
+      right: score.right,
+      partial: score.partial,
+      wrong: score.wrong + unanswered,
+      answered: progress.answered,
+      total,
+      elapsed: progress.elapsed,
+      finished: progress.finished,
+    });
+  }
+  const time = (row) => (row.elapsed === null ? Infinity : row.elapsed);
+  rows.sort((a, b) => b.points - a.points || b.answered - a.answered || time(a) - time(b));
+  rows.forEach((row, index) => {
+    const previous = rows[index - 1];
+    row.rank = previous && previous.points === row.points && previous.answered === row.answered && time(previous) === time(row)
+      ? previous.rank : index + 1;
+  });
+  return rows;
+}
+
+/** Podium d'un défi : les trois premiers rangs du classement ; ex aequo parfaits sur la même marche. */
+export function challengePodium(ranking) {
+  const steps = [];
+  for (const row of ranking) {
+    if (row.rank > 3) break;
+    const step = steps.find((s) => s.rank === row.rank);
+    if (step) step.rows.push(row); else steps.push({ rank: row.rank, rows: [row] });
+  }
+  return steps;
+}
+
+/** Score d'équipe d'un défi : points de tous sur toutes les cartes dues (les cartes sans réponse comptent zéro). */
+export function challengeTeamScore(ranking) {
+  const points = ranking.reduce((sum, row) => sum + row.points, 0);
+  const count = ranking.reduce((sum, row) => sum + row.total, 0);
+  const sum = (key) => ranking.reduce((acc, row) => acc + row[key], 0);
+  return {
+    count, points, right: sum('right'), partial: sum('partial'), wrong: sum('wrong'),
+    percent: count ? Math.round((points / count) * 100) : null,
+  };
+}
+
+/**
+ * Bilan carte par carte d'un défi : pour chaque carte, combien l'ont réussie parmi ceux qui ont répondu, et les
+ * réponses données. Les cartes les moins réussies d'abord (à égalité, dans l'ordre du défi).
+ */
+export function challengeCardStats({ meta, answers, cardsById }) {
+  const ids = asList(meta?.challengeCards);
+  const stats = ids.map((cardId, index) => ({ cardId, index, card: cardsById[cardId], answered: 0, points: 0, right: 0, regions: {} }));
+  for (const uid of Object.keys(answers ?? {})) {
+    challengeAnswers(answers, uid).forEach((answer, index) => {
+      const stat = stats[index];
+      if (!stat?.card || !answer?.region) return;
+      const v = verdict(answer.region, stat.card.answer);
+      stat.answered += 1;
+      stat.points += VERDICT_POINTS[v];
+      if (v === 'right') stat.right += 1;
+      stat.regions[answer.region] = (stat.regions[answer.region] ?? 0) + 1;
+    });
+  }
+  return stats
+    .filter((stat) => stat.card)
+    .map((stat) => ({ ...stat, percent: stat.answered ? Math.round((stat.points / stat.answered) * 100) : null }))
+    .sort((a, b) => (a.percent ?? 101) - (b.percent ?? 101) || a.index - b.index);
+}
+
+/** Durée lisible : « 2 min 05 s », « 48 s », « 48,3 s » sous la minute si `tenths`. */
+export function formatDuration(ms, { tenths = false } = {}) {
+  if (ms === null || ms === undefined || !Number.isFinite(ms)) return '–';
+  if (ms < 60000) {
+    const s = tenths ? Math.floor(ms / 100) / 10 : Math.floor(ms / 1000);
+    return `${new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 }).format(s)} s`;
+  }
+  const total = Math.floor(ms / 1000);
+  return `${Math.floor(total / 60)} min ${String(total % 60).padStart(2, '0')} s`;
+}

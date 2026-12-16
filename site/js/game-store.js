@@ -7,6 +7,7 @@ import {
   validateName, nameKey, shuffle, asList, nextPlayer, lateQuota, maxCardsPerPlayer, clampCardsPerPlayer, verdict,
   dealHands, undealtCards, playedCounts,
   resultList, isRegion, deckStats,
+  GAME_MODES, challengeBounds, clampChallengeCount, drawChallengeDeck, challengeAnswers, challengeAllFinished,
 } from './game-core.js?v=__VERSION__';
 
 export const ROOT = 'rolesGame';
@@ -25,6 +26,16 @@ export function isConnected(player) {
 export function effectiveCardsPerPlayer(room, stats) {
   const max = maxCardsPerPlayer(stats, activePlayers(room).length);
   return clampCardsPerPlayer(room?.meta?.cardsPerPlayer ?? null, max);
+}
+
+/** Mode de la partie : « turns » (tour par tour, par défaut) ou « challenge » (défi). */
+export function gameMode(room) {
+  return room?.meta?.mode === 'challenge' ? 'challenge' : 'turns';
+}
+
+/** Nombre de cartes d'un défi effectivement appliqué (réglage, ou 10 par défaut, entre 5 et tout le paquet). */
+export function effectiveChallengeCount(room, stats) {
+  return clampChallengeCount(room?.meta?.challengeCount ?? null, challengeBounds(stats));
 }
 
 /** Message d'erreur si l'on ne peut pas rejoindre cette salle, null sinon. */
@@ -87,6 +98,15 @@ export function createGameStore(db, { random = cryptoRandom } = {}) {
       return db.set(`${roomPath(code)}/meta/cardsPerPlayer`, value);
     },
 
+    setMode(code, mode) {
+      if (!GAME_MODES.includes(mode)) return Promise.resolve();
+      return db.set(`${roomPath(code)}/meta/mode`, mode);
+    },
+
+    setChallengeCount(code, value) {
+      return db.set(`${roomPath(code)}/meta/challengeCount`, value);
+    },
+
     setTimer(code, seconds) {
       if (!TIMER_CHOICES.includes(seconds)) return Promise.resolve();
       return db.set(`${roomPath(code)}/meta/timerSeconds`, seconds);
@@ -96,6 +116,7 @@ export function createGameStore(db, { random = cryptoRandom } = {}) {
     async launch(code, room, cards) {
       const players = activePlayers(room).map(([uid]) => uid);
       if (!players.length) return false;
+      if (gameMode(room) === 'challenge') return store.launchChallenge(code, room, cards, players);
       const perPlayer = effectiveCardsPerPlayer(room, deckStats(cards));
       const order = shuffle(players, random);
       const patch = {
@@ -109,6 +130,37 @@ export function createGameStore(db, { random = cryptoRandom } = {}) {
       for (const uid of players) patch[`players/${uid}/quota`] = perPlayer;
       await db.update(roomPath(code), patch);
       return true;
+    },
+
+    /** Lance un défi : les mêmes cartes pour tous, chacun répond à son rythme, chrono commun au lancement. */
+    async launchChallenge(code, room, cards, players) {
+      const count = effectiveChallengeCount(room, deckStats(cards));
+      const ids = drawChallengeDeck(cards, count, random);
+      if (!ids.length) return false;
+      const patch = {
+        'meta/status': 'playing',
+        'meta/mode': 'challenge',
+        'meta/challengeCount': ids.length,
+        'meta/challengeCards': ids,
+        'meta/startedAt': db.TIMESTAMP,
+      };
+      for (const uid of players) patch[`players/${uid}/quota`] = ids.length;
+      await db.update(roomPath(code), patch);
+      return true;
+    },
+
+    /** Défi : le participant valide sa réponse à la carte `index` (définitive, horodatée par le serveur). */
+    async answerChallenge(code, room, index, region) {
+      if (gameMode(room) !== 'challenge' || room.meta.status !== 'playing' || !isRegion(region)) return false;
+      const ids = asList(room.meta.challengeCards);
+      const done = challengeAnswers(room.answers, db.uid).length;
+      if (index !== done || index >= ids.length) return false;
+      return db.set(`${roomPath(code)}/answers/${db.uid}/${index}`, { region, at: db.TIMESTAMP }).then(() => true, () => false);
+    },
+
+    /** Défi : un retardataire joue les mêmes cartes ; son chrono part de son arrivée. */
+    admitChallenger(code, room, uid) {
+      return db.set(`${roomPath(code)}/players/${uid}/quota`, asList(room.meta.challengeCards).length);
     },
 
     /** Donne une main au retardataire (1 piège dès 2 cartes) et l'ajoute à la fin de l'ordre de passage. */
@@ -261,6 +313,14 @@ export function hostReactions(store, code, room, cardsById, inFlight = new Set()
     inFlight.add(key);
     action().catch(() => {}).finally(() => inFlight.delete(key));
   };
+  if (room.meta.status === 'playing' && gameMode(room) === 'challenge') {
+    for (const [uid, player] of activePlayers(room)) {
+      if (player.quota === undefined || player.quota === null) run(`admit-${uid}`, () => store.admitChallenger(code, room, uid));
+    }
+    // Quand tout le monde a terminé, les résultats s'affichent pour tous.
+    if (challengeAllFinished(room)) run('finish', () => store.finish(code));
+    return;
+  }
   if (room.meta.status === 'playing') {
     const turn = room.turn;
     if (turn?.cardId && !turn.revealed) {

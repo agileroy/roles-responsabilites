@@ -52,3 +52,16 @@ test('la pioche est vérifiée contre la main du joueur actif', () => {
   assert.equal(room.meta.deckOrder, undefined, 'plus de paquet commun');
   assert.match(room.turn.cardId['.validate'], /meta\/hands'\)\.child\(data\.parent\(\)\.child\('playerUid'\)/);
 });
+
+test('défi : chaque participant écrit ses propres réponses, une seule fois, pendant un défi en cours', () => {
+  const answer = room.answers.$uid.$i;
+  assert.match(answer['.write'], /auth\.uid === \$uid/);
+  assert.match(answer['.write'], /!data\.exists\(\)/);
+  assert.match(answer['.write'], /meta\/mode'\)\.val\(\) === 'challenge'/);
+  assert.match(answer['.write'], /meta\/challengeCards\/' \+ \$i\)\.exists\(\)/);
+  assert.match(answer.at['.validate'], /=== now/);
+  const regions = answer.region['.validate'].match(/\^\(([a-z|-]+)\)\$/)[1].split('|');
+  assert.deepEqual([...regions].sort(), [...REGIONS].sort());
+  assert.match(room.meta.mode['.validate'], /turns\|challenge/);
+  assert.match(room.meta.challengeCount['.validate'], />= 5/);
+});

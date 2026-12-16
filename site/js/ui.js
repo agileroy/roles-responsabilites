@@ -4,13 +4,15 @@
 import {
   MAX_PLAYERS, TIMER_CHOICES, REGION_LABELS, VERDICT_LABELS, frenchTypography, explanationFor, normalizeCode,
   isValidCode, deckStats, maxCardsPerPlayer, clampCardsPerPlayer, nextPlayer, playedCounts, resultList, secondsLeft,
-  teamScore, playerScores, podium, mistakes, formatPercent, asList, verdict, shuffle, drawTrainingDeck, breakdown, weakestGroup, orderWithTraps
+  teamScore, playerScores, podium, mistakes, formatPercent, asList, verdict, shuffle, drawTrainingDeck, breakdown, weakestGroup, orderWithTraps,
+  GAME_MODES, GAME_MODE_LABELS, challengeBounds, challengeAnswers, challengeProgress, challengeRanking, challengePodium,
+  challengeTeamScore, challengeCardStats, challengeResults, challengeStart, formatDuration,
 } from './game-core.js?v=__VERSION__';
 import { createVenn } from './venn.js?v=__VERSION__';
-import { activePlayers, isConnected, effectiveCardsPerPlayer, hostReactions } from './game-store.js?v=__VERSION__';
+import { activePlayers, isConnected, effectiveCardsPerPlayer, effectiveChallengeCount, gameMode, hostReactions } from './game-store.js?v=__VERSION__';
 
 const NAME_STORAGE_KEY = 'roles-responsabilites.name';
-const SCREENS = ['status', 'home', 'host-lobby', 'player-lobby', 'game', 'end', 'message'];
+const SCREENS = ['status', 'home', 'host-lobby', 'player-lobby', 'game', 'challenge-host', 'end', 'message'];
 
 const $ = (id) => document.getElementById(id);
 
@@ -128,6 +130,8 @@ export async function startApp(gameStore, { deck }) {
     const url = urlFor(code);
     $('qr-lobby').innerHTML = qrSvg(url, `${baseLabel}, salle ${code}`);
     $('qr-mini').innerHTML = $('qr-lobby').innerHTML;
+    $('qr-challenge').innerHTML = $('qr-lobby').innerHTML;
+    $('room-code-challenge').textContent = code;
     $('join-url').textContent = baseLabel;
     $('room-code').textContent = code;
     $('room-code-mini').textContent = code;
@@ -138,6 +142,7 @@ export async function startApp(gameStore, { deck }) {
   const venn = createVenn($('venn'), {
     onSelect(region) {
       if (solo) { soloSelect(region); return; }
+      if (gameMode(room) === 'challenge') { challengeSelect(region); return; }
       if (!room?.turn || room.turn.playerUid !== uid || room.turn.placement) return;
       localSelection = region;
       localSelectionSeq = room.turn.seq;
@@ -164,6 +169,7 @@ export async function startApp(gameStore, { deck }) {
   setInterval(() => {
     if (room?.meta?.hostUid === uid) hostReactions(gameStore, code, room, cardsById, inFlight);
     renderTimer();
+    renderChallengeClock();
   }, 250);
 
   // ---------------------------------------------------------------- Accueil
@@ -290,7 +296,13 @@ export async function startApp(gameStore, { deck }) {
     if (status === 'lobby') {
       if (who === 'host') renderHostLobby(); else renderPlayerLobby();
     } else if (status === 'playing') {
-      renderGame(who === 'host');
+      if (gameMode(room) === 'challenge') {
+        if (who === 'host') renderChallengeHost(); else renderChallengePlayer();
+      } else {
+        renderGame(who === 'host');
+      }
+    } else if (gameMode(room) === 'challenge') {
+      renderChallengeEnd(who === 'host');
     } else {
       renderEnd(who === 'host');
     }
@@ -343,15 +355,48 @@ export async function startApp(gameStore, { deck }) {
     $('lobby-players').replaceChildren(...players.map(([id, p]) => playerItem(id, p, { removable: true })));
     $('lobby-empty').hidden = players.length > 0;
 
-    const max = maxCardsPerPlayer(stats, players.length);
-    const value = effectiveCardsPerPlayer(room, stats);
+    const mode = gameMode(room);
+    const modeOptions = $('mode-options');
+    if (!modeOptions.childElementCount) {
+      for (const id of GAME_MODES) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('role', 'radio');
+        button.className = 'segment';
+        button.dataset.mode = id;
+        button.textContent = GAME_MODE_LABELS[id];
+        button.addEventListener('click', () => gameStore.setMode(code, id));
+        modeOptions.append(button);
+      }
+    }
+    for (const button of modeOptions.children) button.setAttribute('aria-checked', String(button.dataset.mode === mode));
+    $('mode-hint').textContent = mode === 'challenge'
+      ? 'Tout le monde répond aux mêmes cartes, chacun à son rythme. Résultats et podium à la fin ; à score égal, le plus rapide l\'emporte.'
+      : 'Chacun pioche une carte à son tour, correction et débrief en équipe après chaque carte.';
+    $('timer-setting').hidden = mode === 'challenge';
+
     const input = $('cards-value');
+    let min; let max; let value;
+    if (mode === 'challenge') {
+      ({ min, max } = challengeBounds(stats));
+      value = effectiveChallengeCount(room, stats);
+      $('cards-label').textContent = 'Cartes (les mêmes pour tous)';
+      $('cards-hint').textContent = `De ${min} à ${max}`;
+      input.disabled = false;
+      if (document.activeElement !== input) input.value = String(value);
+    } else {
+      min = 1;
+      max = maxCardsPerPlayer(stats, players.length);
+      value = effectiveCardsPerPlayer(room, stats);
+      $('cards-label').textContent = 'Cartes par personne';
+      $('cards-hint').textContent = players.length ? `Maximum ${max}` : `${cardIds.length} cartes dans le paquet`;
+      input.disabled = !players.length;
+      if (document.activeElement !== input) input.value = players.length ? String(value) : '';
+    }
+    input.min = String(min);
     input.max = String(Math.max(max, 1));
-    input.disabled = !players.length;
-    if (document.activeElement !== input) input.value = players.length ? String(value) : '';
-    $('cards-hint').textContent = players.length ? `Maximum ${max}` : `${cardIds.length} cartes dans le paquet`;
-    $('cards-minus').disabled = !players.length || value <= 1;
-    $('cards-plus').disabled = !players.length || value >= max;
+    $('cards-minus').disabled = input.disabled || value <= min;
+    $('cards-plus').disabled = input.disabled || value >= max;
 
     const timer = room.meta.timerSeconds ?? 0;
     const options = $('timer-options');
@@ -372,6 +417,11 @@ export async function startApp(gameStore, { deck }) {
   }
 
   function changeCards(delta) {
+    if (gameMode(room) === 'challenge') {
+      const bounds = challengeBounds(stats);
+      gameStore.setChallengeCount(code, Math.min(Math.max(effectiveChallengeCount(room, stats) + delta, bounds.min), bounds.max));
+      return;
+    }
     const players = activePlayers(room).length;
     const max = maxCardsPerPlayer(stats, players);
     const next = clampCardsPerPlayer(effectiveCardsPerPlayer(room, stats) + delta, max);
@@ -384,6 +434,15 @@ export async function startApp(gameStore, { deck }) {
   function commitCardsInput() {
     if (!room?.meta) return;
     const input = $('cards-value');
+    if (gameMode(room) === 'challenge') {
+      const bounds = challengeBounds(stats);
+      const current = effectiveChallengeCount(room, stats);
+      const raw = Math.floor(Number(input.value));
+      const next = input.value.trim() === '' || !Number.isFinite(raw) ? current : Math.min(Math.max(raw, bounds.min), bounds.max);
+      input.value = String(next);
+      if (next !== current || room.meta.challengeCount !== next) gameStore.setChallengeCount(code, next);
+      return;
+    }
     const max = maxCardsPerPlayer(stats, activePlayers(room).length);
     if (!max) return;
     const next = clampCardsPerPlayer(input.value.trim() === '' ? effectiveCardsPerPlayer(room, stats) : input.value, max);
@@ -420,6 +479,9 @@ export async function startApp(gameStore, { deck }) {
   function renderPlayerLobby() {
     showScreen('player-lobby');
     $('player-welcome').textContent = `Bienvenue ${nameOf(uid)} !`;
+    $('player-waiting').textContent = gameMode(room) === 'challenge'
+      ? `Mode défi : ${effectiveChallengeCount(room, stats)} cartes, les mêmes pour tout le monde, à votre rythme. Les résultats s'affichent quand tout le monde a terminé ; à score égal, le plus rapide l'emporte. En attente du lancement…`
+      : 'En attente du lancement de la partie par le formateur…';
     $('player-lobby-list').replaceChildren(...sortedPlayers().map(([id, p]) => playerItem(id, p)));
   }
 
@@ -434,6 +496,8 @@ export async function startApp(gameStore, { deck }) {
 
   function renderGame(isHost) {
     showScreen('game');
+    $('card-panel').hidden = false;
+    $('venn').hidden = false;
     document.body.classList.toggle('is-host', isHost);
     const turn = room.turn ?? {};
     const results = room.results ?? {};
@@ -462,6 +526,7 @@ export async function startApp(gameStore, { deck }) {
     const selection = choosing ? (localSelection ?? turn.selection ?? null) : (turn.placement ?? turn.selection ?? null);
     $('validate').hidden = !choosing;
     $('validate').disabled = !selection;
+    $('validate').textContent = 'Valider';
     let hint = '';
     if (choosing) hint = selection ? `Votre choix : ${REGION_LABELS[selection]}. Validez quand vous êtes sûr.` : 'Touchez une zone du diagramme, puis validez.';
     else if (card && !turn.revealed && turn.placement) hint = 'Correction en cours…';
@@ -574,6 +639,8 @@ export async function startApp(gameStore, { deck }) {
     const node = $('timer');
     const turn = room?.turn;
     const timer = room?.meta?.timerSeconds ?? 0;
+    if (gameMode(room) === 'challenge' && !solo) return;   // chrono du défi : voir renderChallengeClock
+    node.classList.remove('is-elapsed');
     if (!room || room.meta?.status !== 'playing' || !turn?.cardId || turn.revealed || turn.placement || !timer) {
       node.hidden = true;
       return;
@@ -592,6 +659,7 @@ export async function startApp(gameStore, { deck }) {
   });
   $('validate').addEventListener('click', async () => {
     if (solo) { soloValidate(); return; }
+    if (gameMode(room) === 'challenge') { challengeValidate(); return; }
     const selection = localSelection ?? room?.turn?.selection;
     if (!room || !selection) return;
     $('validate').disabled = true;
@@ -649,6 +717,8 @@ export async function startApp(gameStore, { deck }) {
     }));
 
     renderRecap(results, { withNames: true });
+    $('ranking-panel').hidden = true;
+    $('recap-title').textContent = 'Les erreurs à revoir';
     $('recap-none').textContent = 'Aucune erreur, bravo à toute l\'équipe !';
     $('end-score-title').textContent = 'Score de l\'équipe';
     $('solo-end-actions').hidden = true;
@@ -692,12 +762,253 @@ export async function startApp(gameStore, { deck }) {
     if (busy) return;
     busy = true;
     try {
+      const previous = room?.meta ?? {};
       const newCode = await gameStore.createRoom();
+      // La nouvelle partie garde le mode et le nombre de cartes du défi précédent.
+      if (previous.mode === 'challenge') {
+        await gameStore.setMode(newCode, 'challenge');
+        if (previous.challengeCount) await gameStore.setChallengeCount(newCode, previous.challengeCount);
+      }
       qrFor = null;
       history.replaceState(null, '', urlFor(newCode));
       watch(newCode);
     } finally { busy = false; }
   });
+
+
+  // ---------------------------------------------------------------- Défi
+  // Les mêmes cartes pour tous, chacun à son rythme ; aucune correction avant la fin.
+
+  let challengeSelection = null;
+  let challengeSelectionIndex = null;
+  let challengeSending = false;
+
+  function challengeState() {
+    const ids = asList(room.meta.challengeCards);
+    const mine = challengeAnswers(room.answers, uid);
+    const index = Math.min(mine.length, ids.length);
+    return { ids, index, finished: ids.length > 0 && index >= ids.length };
+  }
+
+  function finishedCount() {
+    const playing = activePlayers(room).filter(([, p]) => (p.quota ?? 0) > 0);
+    const done = playing.filter(([id, p]) => challengeProgress({ meta: room.meta, player: p, answers: room.answers, uid: id }).finished);
+    return { done: done.length, total: playing.length };
+  }
+
+  function challengeSelect(region) {
+    if (!room || room.meta.status !== 'playing') return;
+    const { index, finished } = challengeState();
+    if (finished || challengeSending) return;
+    challengeSelection = region;
+    challengeSelectionIndex = index;
+    render();
+  }
+
+  async function challengeValidate() {
+    if (!room || challengeSending) return;
+    const { index } = challengeState();
+    if (challengeSelectionIndex !== index || !challengeSelection) return;
+    challengeSending = true;
+    $('validate').disabled = true;
+    const ok = await gameStore.answerChallenge(code, room, index, challengeSelection);
+    challengeSending = false;
+    if (ok) { challengeSelection = null; challengeSelectionIndex = null; window.scrollTo(0, 0); }
+    else $('card-hint').textContent = 'Réponse non enregistrée : vérifiez votre connexion et validez à nouveau.';
+    render();
+  }
+
+  function renderChallengePlayer() {
+    showScreen('game');
+    document.body.classList.remove('is-host');
+    const me = room.players?.[uid];
+    const { ids, index, finished } = challengeState();
+    if (challengeSelectionIndex !== index) { challengeSelection = null; challengeSelectionIndex = null; }
+    const total = ids.length;
+    const waiting = me?.quota == null && !finished;   // retardataire pas encore admis
+
+    $('turn-bar').classList.toggle('is-mine', !finished && !waiting);
+    $('turn-who').textContent = finished ? 'Défi terminé !' : waiting ? 'Arrivée dans le défi…' : `Défi · carte ${index + 1} sur ${total}`;
+    $('card-meta').textContent = finished ? '' : 'Défi : les mêmes cartes pour tout le monde';
+
+    const card = !finished && !waiting ? cardsById[ids[index]] : null;
+    showFlipCard({
+      key: card ? `challenge:${index}:${card.id}` : null, card, hidden: finished || waiting, canFlip: false, waitingText: '',
+    });
+    const choosing = Boolean(card);
+    $('card-panel').hidden = !choosing;
+    $('venn').hidden = !choosing;
+    $('validate').hidden = !choosing;
+    $('validate').disabled = !challengeSelection || challengeSending;
+    $('validate').textContent = index + 1 >= total ? 'Valider et terminer' : 'Valider';
+    let hint = '';
+    if (choosing) hint = challengeSelection ? `Votre choix : ${REGION_LABELS[challengeSelection]}. Validez pour passer à la carte suivante.` : 'Touchez une zone du diagramme, puis validez. Pas de retour en arrière.';
+    $('card-hint').textContent = hint;
+
+    venn.setInteractive(choosing);
+    venn.update({ selection: choosing ? challengeSelection : null });
+    $('correction').hidden = true;
+    $('host-controls').hidden = true;
+    $('solo-controls').hidden = true;
+
+    $('my-progress').hidden = false;
+    const { done, total: players } = finishedCount();
+    if (finished) {
+      const progress = challengeProgress({ meta: room.meta, player: me, answers: room.answers, uid });
+      $('my-progress-text').replaceChildren(Object.assign(document.createElement('span'), { className: 'challenge-done' }));
+      const box = $('my-progress-text').firstChild;
+      box.append(text('span', 'Votre temps'), text('strong', formatDuration(progress.elapsed, { tenths: true })),
+        text('span', 'Les résultats et le podium s\'afficheront quand tout le monde aura terminé.'));
+      $('team-progress-text').textContent = `${done} / ${players} participant${players > 1 ? 's ont' : ' a'} terminé`;
+    } else {
+      $('my-progress-text').textContent = `Vos réponses : ${index} / ${total}`;
+      $('team-progress-text').textContent = done ? `${done} / ${players} participant${players > 1 ? 's ont' : ' a'} déjà terminé` : '';
+    }
+    renderChallengeClock();
+  }
+
+  function renderChallengeHost() {
+    showScreen('challenge-host');
+    document.body.classList.add('is-host');
+    renderJoinInfo();
+    const total = asList(room.meta.challengeCards).length;
+    const { done, total: players } = finishedCount();
+    $('challenge-count').textContent = `${done} / ${players} terminé${done > 1 ? 's' : ''}`;
+    $('challenge-cards').textContent = `${total} cartes, les mêmes pour tous`;
+    const rows = sortedPlayers().map(([id, p]) => {
+      const progress = challengeProgress({ meta: room.meta, player: p, answers: room.answers, uid: id });
+      const item = playerItem(id, p, { removable: true });
+      item.classList.toggle('is-done', progress.finished);
+      const bar = document.createElement('span');
+      bar.className = 'challenge-bar';
+      bar.setAttribute('aria-hidden', 'true');
+      const fill = document.createElement('i');
+      fill.style.width = `${total ? Math.round((progress.answered / total) * 100) : 0}%`;
+      bar.append(fill);
+      const label = p.quota == null ? 'arrive…'
+        : progress.finished ? `✓ ${formatDuration(progress.elapsed, { tenths: true })}` : `${progress.answered} / ${total}`;
+      const status = text('span', label, 'player-progress');
+      const remove = item.querySelector('.icon-button');
+      item.insertBefore(bar, remove);
+      item.insertBefore(status, remove);
+      return item;
+    });
+    $('challenge-players').replaceChildren(...rows);
+    renderChallengeClock();
+  }
+
+  /** Chrono du défi : depuis le lancement pour le formateur, depuis son départ pour un participant (figé à sa dernière réponse). */
+  function renderChallengeClock() {
+    if (solo || !room?.meta || room.meta.status !== 'playing' || gameMode(room) !== 'challenge') return;
+    const now = gameStore.serverNow();
+    if (room.meta.hostUid === uid) {
+      const started = room.meta.startedAt;
+      $('challenge-clock').textContent = typeof started === 'number' ? formatSeconds(Math.max(0, Math.floor((now - started) / 1000))) : '0:00';
+      return;
+    }
+    const me = room.players?.[uid];
+    const node = $('timer');
+    const progress = challengeProgress({ meta: room.meta, player: me, answers: room.answers, uid });
+    if (!me || me.quota == null || typeof room.meta.startedAt !== 'number') { node.hidden = true; return; }
+    const elapsed = progress.finished ? progress.elapsed ?? 0 : Math.max(0, now - challengeStart(room.meta, me));
+    node.hidden = false;
+    node.classList.remove('is-urgent');
+    node.classList.add('is-elapsed');
+    node.textContent = formatSeconds(Math.floor(elapsed / 1000));
+    node.setAttribute('aria-label', `Temps écoulé : ${formatDuration(elapsed)}`);
+  }
+
+  $('end-challenge').addEventListener('click', async () => {
+    const ok = await confirmAction('Terminer le défi maintenant ?', 'Les cartes sans réponse compteront comme fausses, et les résultats seront affichés à tout le monde.', 'Terminer');
+    if (ok) await gameStore.finish(code);
+  });
+
+  function renderChallengeEnd(isHost) {
+    showScreen('end');
+    document.body.classList.toggle('is-host', isHost);
+    const ranking = challengeRanking({ meta: room.meta, players: room.players, answers: room.answers, cardsById });
+    const team = challengeTeamScore(ranking);
+    $('end-score-title').textContent = 'Score de l\'équipe';
+    $('team-score').textContent = formatPercent(team.percent);
+    const total = asList(room.meta.challengeCards).length;
+    $('team-detail').textContent = ranking.length
+      ? `Défi de ${total} cartes · ${ranking.length} participant${ranking.length > 1 ? 's' : ''} · ${team.right} juste${team.right > 1 ? 's' : ''} · ${team.partial} partiel${team.partial > 1 ? 's' : ''} · ${team.wrong} faux`
+      : 'Aucune réponse.';
+
+    const mine = ranking.find((row) => row.uid === uid);
+    $('my-score').hidden = isHost || !mine;
+    if (mine) {
+      $('my-score').textContent = `Votre score : ${formatPercent(mine.percent)} · ${mine.finished ? formatDuration(mine.elapsed, { tenths: true }) : `${mine.answered} / ${mine.total} répondues`} · ${mine.rank}${mine.rank === 1 ? 'er' : 'e'} sur ${ranking.length}`;
+    }
+
+    const steps = challengePodium(ranking);
+    $('podium-panel').hidden = !steps.length;
+    $('podium').replaceChildren(...steps.map((step) => {
+      const item = document.createElement('li');
+      item.className = `podium-step step-${step.rank}`;
+      item.append(text('span', String(step.rank), 'podium-rank'));
+      item.append(text('span', step.rows.map((row) => nameOf(row.uid)).join(', '), 'podium-names'));
+      item.append(text('span', formatPercent(step.rows[0].percent), 'podium-percent'));
+      const row = step.rows[0];
+      item.append(text('span', row.finished ? formatDuration(row.elapsed, { tenths: true }) : `${row.answered} / ${row.total} répondues`, 'podium-time'));
+      return item;
+    }));
+
+    $('ranking-panel').hidden = ranking.length < 2;
+    $('ranking').replaceChildren(...ranking.map((row) => {
+      const item = document.createElement('li');
+      item.classList.toggle('is-me', row.uid === uid);
+      const name = text('span', nameOf(row.uid), 'rk-name');
+      name.append(text('span', `${row.right} juste${row.right > 1 ? 's' : ''} · ${row.partial} partiel${row.partial > 1 ? 's' : ''} · ${row.wrong} faux`, 'rk-detail'));
+      item.append(
+        text('span', `${row.rank}`, 'rk-rank'),
+        name,
+        text('span', formatPercent(row.percent), 'rk-score'),
+        text('span', row.finished ? formatDuration(row.elapsed, { tenths: true }) : `non terminé (${row.answered} / ${row.total})`, 'rk-time'),
+      );
+      return item;
+    }));
+
+    if (isHost) {
+      $('recap-title').textContent = 'Les cartes à revoir ensemble';
+      renderChallengeRecap();
+    } else {
+      $('recap-title').textContent = 'Vos erreurs à revoir';
+      renderRecap(challengeResults({ cardIds: room.meta.challengeCards, answers: room.answers, cardsById, onlyUid: uid }), { withNames: false });
+      $('recap-none').textContent = mine ? 'Aucune erreur, bravo !' : '';
+      $('recap-none').hidden = !mine || mistakes(challengeResults({ cardIds: room.meta.challengeCards, answers: room.answers, cardsById, onlyUid: uid }), cardsById).length > 0;
+    }
+    $('breakdown-panel').hidden = true;
+    $('solo-end-actions').hidden = true;
+    $('end-actions').hidden = !isHost;
+  }
+
+  /** Écran du formateur : les cartes ratées par au moins un participant, les moins réussies d'abord, pour le débrief. */
+  function renderChallengeRecap() {
+    const stats = challengeCardStats({ meta: room.meta, answers: room.answers, cardsById }).filter((stat) => stat.answered && stat.right < stat.answered);
+    $('recap-none').textContent = 'Toutes les cartes ont été réussies par tout le monde, bravo à toute l\'équipe !';
+    $('recap-none').hidden = stats.length > 0;
+    $('recap').replaceChildren(...stats.map((stat) => {
+      const item = document.createElement('li');
+      item.className = `recap-item verdict-border-${stat.percent >= 50 ? 'partial' : 'wrong'}`;
+      const head = document.createElement('p');
+      head.className = 'recap-card';
+      setTypo(head, stat.card.text);
+      const meta = document.createElement('p');
+      meta.className = 'recap-meta';
+      meta.append(text('span', `${stat.right} / ${stat.answered} juste${stat.right > 1 ? 's' : ''}`, 'recap-stat'), text('span', '→', 'recap-arrow'),
+        text('span', REGION_LABELS[stat.card.answer], 'recap-correct'));
+      const wrongChoices = Object.entries(stat.regions).filter(([region]) => region !== stat.card.answer)
+        .sort((a, b) => b[1] - a[1]).map(([region, n]) => `${REGION_LABELS[region]} (${n})`);
+      item.append(head, meta);
+      if (wrongChoices.length) item.append(text('p', `Autres réponses : ${wrongChoices.join(', ')}`, 'muted'));
+      const general = document.createElement('p');
+      general.className = 'explanation';
+      setTypo(general, stat.card.explanation);
+      item.append(general, text('p', `Scrum Guide 2020 · ${stat.card.reference}`, 'reference'));
+      return item;
+    }));
+  }
 
   // ---------------------------------------------------------------- Entraînement seul
   // Tout est local : aucune écriture dans la base ni dans le stockage du navigateur.
@@ -755,6 +1066,8 @@ export async function startApp(gameStore, { deck }) {
     document.body.classList.remove('is-host');
     if (solo.finished) { renderSoloEnd(); return; }
     showScreen('game');
+    $('card-panel').hidden = false;
+    $('venn').hidden = false;
     const card = soloCard();
     const result = solo.results[solo.index] ?? null;
     const total = solo.ids.length;
@@ -770,6 +1083,7 @@ export async function startApp(gameStore, { deck }) {
     const choosing = solo.flipped && !result;
     $('validate').hidden = !choosing;
     $('validate').disabled = !solo.selection;
+    $('validate').textContent = 'Valider';
     $('card-hint').textContent = choosing
       ? (solo.selection ? `Votre choix : ${REGION_LABELS[solo.selection]}. Validez quand vous êtes sûr.` : 'Touchez une zone du diagramme, puis validez.')
       : '';
@@ -818,6 +1132,8 @@ export async function startApp(gameStore, { deck }) {
       : 'Aucune carte jouée.';
     $('my-score').hidden = true;
     $('podium-panel').hidden = true;
+    $('ranking-panel').hidden = true;
+    $('recap-title').textContent = 'Les erreurs à revoir';
     renderRecap(solo.results, { withNames: false });
     renderBreakdown(solo.results);
     $('recap-none').textContent = 'Aucune erreur, bravo !';

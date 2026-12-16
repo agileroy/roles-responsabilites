@@ -18,6 +18,16 @@ Jeu de formation PSM / PSPO sur les rôles et responsabilités de Scrum, en temp
 - **Fin de partie** : score de l'équipe, podium des trois meilleurs pourcentages (1 point par carte juste, 0,5 par carte partielle) et récapitulatif des erreurs avec leurs explications.
 - Les salles sont **supprimées au bout de 24 heures** (par le navigateur du prochain formateur qui crée une partie), ou à tout moment par leur formateur.
 
+## Mode défi
+
+Dans la salle d'attente, le formateur choisit le **mode de jeu** : « Tour par tour » (ci-dessus, par défaut) ou **« Défi »** :
+
+- le formateur règle le **nombre de cartes**, de 5 à tout le paquet (10 par défaut) : **les mêmes pour tout le monde**, dans le même ordre, avec environ 20 % de pièges et **au moins un**, jamais en premier ni deux de suite ;
+- chacun répond **à son rythme** sur son téléphone : il choisit une région, valide, et passe à la carte suivante, **sans correction** avant la fin ;
+- l'écran projeté montre le chrono, la progression de chacun et le QR code pour un retardataire (il joue les mêmes cartes, chrono lancé à son arrivée) ; le formateur peut terminer le défi à tout moment (les cartes sans réponse comptent fausses) ;
+- **quand tout le monde a terminé**, les résultats s'affichent : score de l'équipe, **podium**, classement complet et, pour le débrief, les cartes les moins réussies avec les réponses données ; chacun voit son rang et ses erreurs expliquées ;
+- classement aux points (1 juste, 0,5 partiel), puis **au chrono en cas d'égalité** : temps entre le lancement (ou l'arrivée) et la dernière réponse, horodaté par le serveur.
+
 ## Entraînement seul
 
 Depuis l'accueil, « S'entraîner seul » lance une partie sans formateur ni code, pour réviser à son rythme :

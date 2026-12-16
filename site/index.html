@@ -126,6 +126,11 @@
         <p class="muted empty" id="lobby-empty">En attente des participants…</p>
         <div class="settings">
           <div class="setting">
+            <span class="setting-label" id="mode-label">Mode de jeu</span>
+            <div class="segmented" role="radiogroup" aria-labelledby="mode-label" id="mode-options"></div>
+            <span class="setting-hint" id="mode-hint"></span>
+          </div>
+          <div class="setting">
             <span class="setting-label" id="cards-label">Cartes par personne</span>
             <div class="stepper" role="group" aria-labelledby="cards-label">
               <button type="button" class="stepper-button" id="cards-minus" aria-label="Une carte de moins">−</button>
@@ -134,7 +139,7 @@
             </div>
             <span class="setting-hint" id="cards-hint"></span>
           </div>
-          <div class="setting">
+          <div class="setting" id="timer-setting">
             <span class="setting-label" id="timer-label">Chrono</span>
             <div class="segmented" role="radiogroup" aria-labelledby="timer-label" id="timer-options"></div>
           </div>
@@ -222,6 +227,25 @@
       </div>
     </section>
 
+    <!-- Défi en cours : suivi du formateur -->
+    <section class="screen challenge-host" id="screen-challenge-host" hidden>
+      <section class="panel challenge-panel" aria-labelledby="challenge-title">
+        <div class="panel-head">
+          <h2 id="challenge-title">Défi en cours</h2>
+          <span class="count" id="challenge-count"></span>
+        </div>
+        <p class="challenge-clock" id="challenge-clock" role="timer"></p>
+        <p class="muted" id="challenge-cards"></p>
+        <ul class="players challenge-players" id="challenge-players"></ul>
+        <p class="muted">Chacun répond à son rythme sur son téléphone. Les résultats et le podium s'affichent quand tout le monde a terminé ; à score égal, le plus rapide l'emporte.</p>
+        <button type="button" class="link-button danger" id="end-challenge">Terminer le défi maintenant</button>
+      </section>
+      <section class="panel challenge-join">
+        <div class="qr qr-mini" id="qr-challenge"></div>
+        <p class="muted">Un retard ? Code <strong id="room-code-challenge"></strong> : il jouera les mêmes cartes, chrono lancé à son arrivée.</p>
+      </section>
+    </section>
+
     <!-- Fin de partie -->
     <section class="screen end" id="screen-end" hidden>
       <section class="panel end-score">
@@ -238,6 +262,11 @@
       <section class="panel podium-panel" id="podium-panel" aria-labelledby="podium-title">
         <h2 id="podium-title">Podium</h2>
         <ol class="podium" id="podium"></ol>
+      </section>
+      <section class="panel ranking-panel" id="ranking-panel" aria-labelledby="ranking-title" hidden>
+        <h2 id="ranking-title">Classement</h2>
+        <ol class="ranking" id="ranking"></ol>
+        <p class="muted ranking-note">À score égal, le chrono départage : temps entre le lancement (ou l'arrivée) et la dernière réponse.</p>
       </section>
       <section class="panel recap" aria-labelledby="recap-title">
         <h2 id="recap-title">Les erreurs à revoir</h2>

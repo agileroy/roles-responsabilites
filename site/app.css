@@ -462,9 +462,9 @@ main { max-width: 1400px; margin: 0 auto; padding: 0 16px 40px; }
 .hp-3 { background: color-mix(in srgb, var(--dev) 16%, transparent); color: var(--dev); }
 .hero-free { display: inline-flex; align-items: center; gap: 8px; margin: 2px 0 0; font-weight: 650; color: var(--accent); }
 .hero-free svg { width: 18px; height: 18px; }
-.hero-video { margin: 0; width: 100%; justify-self: end; }
-.hero-video video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: #10201b; border-radius: 16px; border: 1px solid var(--border);
-  box-shadow: 0 28px 48px -30px rgb(0 0 0 / .6), 0 0 0 6px color-mix(in srgb, var(--surface) 70%, transparent); }
+/* Coins arrondis : le cadre porte bordure et ombre, la vidéo est découpée par clip-path (Safari n'arrondit pas le fond ni les commandes d'une vidéo). */
+.hero-video { margin: 0; width: 100%; justify-self: end; border-radius: 16px; border: 1px solid var(--border); box-shadow: 0 28px 48px -30px rgb(0 0 0 / .6), 0 0 0 6px color-mix(in srgb, var(--surface) 70%, transparent); background: #10201b; }
+.hero-video video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; background: transparent; border-radius: calc(16px - 1px); clip-path: inset(0 round calc(16px - 1px)); }
 .home-choose { font-size: 1.15rem; margin: 0 0 14px; }
 .home-grid > .home-card { border-top: 4px solid var(--card-c, var(--accent)); }
 .home-grid > .home-card:nth-child(1) { --card-c: var(--po); }
